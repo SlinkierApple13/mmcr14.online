@@ -5,6 +5,7 @@ import zhCN from 'antd/locale/zh_CN'
 import LobbyPage from './pages/LobbyPage'
 import GamePage from './pages/GamePage'
 import CalculatorPage from './pages/CalculatorPage'
+import CalculatorV2Page from './pages/CalculatorV2Page'
 import ReplayPage from './pages/ReplayPage'
 import StatsPage from './pages/StatsPage'
 
@@ -46,6 +47,10 @@ function App() {
             <Route
               path="/calc"
               element={<CalculatorPage />}
+            />
+            <Route
+              path="/calc-v2"
+              element={<CalculatorV2Page />}
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

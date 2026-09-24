@@ -1295,7 +1295,7 @@ function LobbyPage() {
                 平台文档
               </Button>
             </Dropdown>
-            <Button type="link" onClick={() => navigate('/calc')} style={{ color: 'black', fontSize: '16px', padding: '4px 8px' }}>
+            <Button type="link" onClick={() => navigate('/calc-v2')} style={{ color: 'black', fontSize: '16px', padding: '4px 8px' }}>
               计算器
             </Button>
             <Button type="link" onClick={() => navigate('/stats')} style={{ color: 'black', fontSize: '16px', padding: '4px 8px' }}>
