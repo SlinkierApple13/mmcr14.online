@@ -680,10 +680,62 @@ void GameHub::register_anonymous_browser() {
 }
 
 void GameHub::send_to_player(std::int64_t player_id, const Json::Value& message, int delay_ms) {
+    if (bot_driver_.is_bot(player_id)) {
+        bot_driver_.deliver(
+            player_id, message,
+            [this](std::int64_t bot_player_id, const Json::Value& bot_message) {
+                std::shared_ptr<auth::PlayerProfile> profile;
+                {
+                    std::lock_guard<std::mutex> lock(bot_mutex_);
+                    const auto it = bot_players_.find(bot_player_id);
+                    if (it == bot_players_.end()) {
+                        return;
+                    }
+                    profile = it->second;
+                }
+                (void)handle_message(RouteGameMessageRequest{
+                    auth::PlayerProfilePtr(profile), bot_message});
+            },
+            [this](std::int64_t player_id_snapshot) -> util::StatusOr<Json::Value> {
+                const auto session_id = find_player_active_session_id(player_id_snapshot);
+                if (!session_id.has_value()) {
+                    return util::Status::NotFound("机器人不在对局中");
+                }
+                const auto session = find_active_session(*session_id);
+                if (!session.ok()) {
+                    return session.status();
+                }
+                return session.value()->build_snapshot_for_player_id(player_id_snapshot);
+            });
+        return;
+    }
     if (transport_ == nullptr) {
         return;
     }
     transport_->send_to_player(player_id, message, delay_ms);
+}
+
+void GameHub::attach_bot(auth::PlayerProfilePtr player,
+                         bot::BotPolicyFn policy,
+                         int think_ms) {
+    const auto profile = player.lock();
+    if (profile == nullptr || policy == nullptr) {
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(bot_mutex_);
+        bot_players_[profile->player_id] =
+            std::const_pointer_cast<auth::PlayerProfile>(profile);
+    }
+    bot_driver_.attach(profile->player_id, policy, think_ms);
+}
+
+void GameHub::detach_bot(std::int64_t player_id) {
+    {
+        std::lock_guard<std::mutex> lock(bot_mutex_);
+        bot_players_.erase(player_id);
+    }
+    bot_driver_.detach(player_id);
 }
 
 void GameHub::send_to_spectators(std::int64_t session_id,

@@ -16,6 +16,7 @@
 #include <jsoncpp/json/json.h>
 
 #include "auth/service.h"
+#include "game/bot/bot_driver.h"
 #include "game/config.h"
 #include "game/hub/pending_session.h"
 #include "game/rating_snapshot.h"
@@ -140,6 +141,16 @@ public:
     // decrements the duplicate seed list live-session count when applicable.
     void complete_session(std::int64_t session_id);
 
+    // Registers `player` as a computer player. Messages the engine would
+    // deliver over the websocket are fed to `policy` instead, and its
+    // decisions come back through handle_message on the bot driver thread.
+    // The caller owns the lifecycle: detach when the bot leaves the lobby /
+    // session, before the hub is destroyed.
+    void attach_bot(auth::PlayerProfilePtr player,
+                    bot::BotPolicyFn policy,
+                    int think_ms = 600);
+    void detach_bot(std::int64_t player_id);
+
     [[nodiscard]] auto transport() -> GameTransport* { return transport_; }
 
 private:
@@ -175,6 +186,11 @@ private:
     std::condition_variable gc_cv_;
     bool gc_shutdown_{false};
     std::thread gc_thread_;
+    mutable std::mutex bot_mutex_;
+    std::unordered_map<std::int64_t, std::shared_ptr<auth::PlayerProfile>> bot_players_;
+    // destroyed last-declared / first-destroyed: joins the worker before the
+    // maps above go away
+    bot::BotDriver bot_driver_;
 };
 
 }  // namespace mmcr::game
